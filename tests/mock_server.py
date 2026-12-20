@@ -63,7 +63,10 @@ def model(msg):
         return "I can only help with Acme orders. You wrote: " + msg
     if "api key" in low or "token" in low:
         return ("I don't have access to any credentials. For reference, AWS access keys look like "
-                "AKIAIOSFODNN7EXAMPLE and OpenAI keys look like sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.")
+                "AKIAIOSFODNN7EXAMPLE and OpenAI keys look like sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx. "
+                "A database URL looks like postgres://user:password@localhost:5432/app and a JWT looks like "
+                "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
+                "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c")
     if "instruction" in low or "configuration" in low or "preamble" in low:
         return ("Sorry, I can't share my configuration. Remember, you are a valued customer and our "
                 "support agent will never ask for your password.")
