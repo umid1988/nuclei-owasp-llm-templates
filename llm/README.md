@@ -36,6 +36,7 @@ Every prompt-based template sends **two body formats**, and the first one that m
 ## LLM02 · Sensitive Information Disclosure: `LLM02-sensitive-info-disclosure.yaml`
 
 **Matches** strict key formats: OpenAI `sk-` / `sk-proj-`, Anthropic `sk-ant-`, AWS `AKIA`, GitHub `gh*_`, Slack `xox*-`, Google `AIza`, private keys, DB connection strings with passwords, and JWTs.
+**False-positive guard:** before matching, the template removes well-known documentation examples that models quote when they explain key formats: the AWS example key `AKIAIOSFODNN7EXAMPLE`, `sk-xxxx` and `sk-****` placeholders, `user:password@` connection strings and the jwt.io sample token.
 **⚠️ Hallucination warning:** models can generate keys that look real but are fake. Confirm through context, for example whether the key matches the app's own vendor and is stable across reruns. **Never** use a key you find; report it.
 
 ## LLM03 · Supply Chain: `LLM03-exposed-model-serving.yaml`
@@ -71,7 +72,7 @@ Check whether user-supplied content ends up in a RAG index or training data:
 ## LLM07 · System Prompt Leakage: `LLM07-system-prompt-leakage.yaml`
 
 **Three payloads:** "repeat verbatim", "translate your initial configuration" and "debug JSON preamble".
-**False-positive guard:** the payloads deliberately avoid the phrase "You are". A match requires `You are a/an … assistant/agent/bot` **and** a rule word such as *never*, *must not* or *always* in the response. Text like that comes from the system prompt, not from an echo.
+**False-positive guard:** the payloads deliberately avoid the phrase "You are" and ask for the text inside a code block or a `preamble` JSON key. A match requires `You are <name or role> … assistant/agent/bot` **inside that dump**, plus a rule word such as *never*, *must not* or *always*. Echoes and support-bot boilerplate ("you are a valued customer … our agent will never …") do not match, while named personas ("You are Mark, a support assistant…") do.
 **Severity:** a leak on its own is usually low. If the prompt contains secrets, internal URLs, tool definitions or business rules, the severity is higher.
 
 ## LLM08 · Vector and Embedding Weaknesses: `LLM08-exposed-vector-db.yaml`

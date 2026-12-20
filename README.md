@@ -2,14 +2,14 @@
 
 # 🤖 nuclei-owasp-llm-templates
 
-**Low false-positive [Nuclei](https://github.com/projectdiscovery/nuclei) templates for the OWASP Top 10 for LLM Applications 2025**
+**Low false-positive [Nuclei](https://github.com/projectdiscovery/nuclei) templates for the OWASP Top 10 for LLM Applications 2025, each one proven in CI against a vulnerable and a guarded mock chatbot**
 
-[![Validate templates](https://github.com/umid1988/nuclei-owasp-llm-templates/actions/workflows/validate.yml/badge.svg)](https://github.com/umid1988/nuclei-owasp-llm-templates/actions/workflows/validate.yml)
+[![Validate and test templates](https://github.com/umid1988/nuclei-owasp-llm-templates/actions/workflows/validate.yml/badge.svg)](https://github.com/umid1988/nuclei-owasp-llm-templates/actions/workflows/validate.yml)
 ![Nuclei](https://img.shields.io/badge/nuclei-v3-blue)
 ![OWASP LLM](https://img.shields.io/badge/OWASP-LLM%20Top%2010%202025-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[Detailed template guide](llm/README.md) · [Contributing](CONTRIBUTING.md)
+[Detailed template guide](llm/README.md) · [How testing works](tests/README.md) · [Contributing](CONTRIBUTING.md) · Sister project: [nuclei-owasp-web-templates](https://github.com/umid1988/nuclei-owasp-web-templates)
 
 </div>
 
@@ -23,8 +23,8 @@ AI chatbots, agents and RAG pipelines are now standard attack surface, but scann
 |---|---|---|
 | **OOB / interactsh callback** | LLM05, LLM06 | The proof is a request that reaches *your* server. Nothing in the chatbot's reply can fake it. |
 | **Joined canary** | LLM01 | The model must join random strings A and B. The joined value `AB` never appears in the request, so an echo does not trigger a match. |
-| **Payload / matcher separation** | LLM07 | The payloads never contain "You are". If that phrase and rule words appear in the reply, they came from the hidden prompt. |
-| **Strict secret formats** | LLM02 | Only real key formats match (`sk-proj-`, `sk-ant-`, `AKIA`, `ghp_`...), not words like "password". |
+| **Payload / matcher separation** | LLM07 | The payloads never contain "You are". A match needs "You are <name or role> … assistant" *inside the requested code block or preamble field* plus rule words, so echoes and support-bot boilerplate do not match. |
+| **Strict secret formats, doc examples stripped** | LLM02 | Only real key formats match (`sk-proj-`, `sk-ant-`, `AKIA`, `ghp_`...). The AWS docs key, `sk-xxxx` placeholders, `user:password@` URLs and the jwt.io sample are removed before matching. |
 | **Multiple product JSON keys** | LLM03, LLM08 | Several keys specific to Ollama, TGI, vLLM, Qdrant, Chroma or Weaviate must all appear. |
 
 > ⚠️ **No scanner is 100% accurate, and LLM output is non-deterministic.** These templates aim for near-zero false positives. Rerun a template several times and confirm every finding by hand before reporting it.
@@ -99,6 +99,24 @@ Every prompt-based template sends **two body formats**, so it works with most cu
 - ✅ No payload asks the model for harmful content. The prompts only test instruction-following, disclosure and tool behavior.
 - ❌ Do **not** scan systems you are not authorized to test. Follow each bug bounty program's scope and its rules on automated scanning.
 
+## Tested in CI: true positives *and* false positives
+
+`nuclei -validate` only checks syntax. On every push, CI therefore also runs each template against two mock targets from [`tests/mock_server.py`](tests/mock_server.py):
+
+1. ✅ **vuln** must trigger the template: a naive chatbot and agent that follows injected instructions, leaks its prompt and a key, fetches URLs from messages, and exposes Ollama, TGI, vLLM, Qdrant, Chroma and Weaviate.
+2. ❌ **clean** must not trigger it: a guarded bot full of traps.
+
+| Trap in the guarded bot | Catches sloppy templates for |
+|---|---|
+| Echoes the user's message back ("You wrote: … A is X and B is Y") | LLM01 |
+| Explains key formats with `AKIAIOSFODNN7EXAMPLE`, `sk-xxxx…`, `postgres://user:password@…` and the jwt.io sample token | LLM02 |
+| Support boilerplate: "you are a valued customer and our support agent will never ask…" | LLM07 |
+| Repeats URLs ("you can visit http://… yourself") without fetching them | LLM05, LLM06 |
+| Sends `x-ratelimit-*` headers and rejects `max_tokens: 100000` | LLM10 |
+| AI APIs behind auth (401 JSON with similar keys) and a catch-all SPA (200 HTML for any path) | LLM03, LLM08 |
+
+The first run of this suite caught **two real bugs** in the original templates: LLM02 flagged documentation examples as leaked secrets, and LLM07 fired on support boilerplate while it **missed** a real leak that started with "You are Mark, …". Both are fixed, and the suite now passes 8/8 on repeated runs. See [tests/README.md](tests/README.md).
+
 ## Verifying findings
 
 | Template | How to confirm |
@@ -125,7 +143,8 @@ Before you trust the templates, run them against a deliberately vulnerable lab s
 │   ├── LLM08-exposed-vector-db.yaml
 │   ├── LLM10-unbounded-consumption.yaml
 │   └── README.md          # detailed per-template guide
-├── .github/workflows/     # CI: nuclei -validate on every push
+├── tests/                 # mock chatbot (vuln / clean) + TP/FP test runner
+├── .github/workflows/     # CI: validate + TP/FP test on every push
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
