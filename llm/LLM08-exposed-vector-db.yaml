@@ -1,0 +1,67 @@
+id: owasp-llm08-unauth-vector-db
+
+info:
+  name: OWASP LLM08 - Vector and Embedding Weaknesses (unauthenticated vector DB)
+  author: zerosec
+  severity: high
+  description: |
+    Vector databases used for RAG exposed without authentication: Qdrant, ChromaDB, Weaviate.
+    If open, embeddings and documents can be stolen, or malicious documents inserted for RAG
+    poisoning / indirect prompt injection. Only READ requests are sent - nothing is written.
+    Put the port in the target (6333, 8000 or 8080).
+  tags: owasp-llm08,llm,rag,vector-db,qdrant,chroma,weaviate,exposure,ai
+
+http:
+  # Qdrant
+  - method: GET
+    path:
+      - "{{BaseURL}}/collections"
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["\"collections\"", "\"status\"", "\"time\""]
+        condition: and
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"name\"\\s*:\\s*\"([^\"]+)\""
+
+  # ChromaDB (v1 and v2 API)
+  - method: GET
+    path:
+      - "{{BaseURL}}/api/v1/heartbeat"
+      - "{{BaseURL}}/api/v2/heartbeat"
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["nanosecond heartbeat"]
+
+  # Weaviate
+  - method: GET
+    path:
+      - "{{BaseURL}}/v1/meta"
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["\"hostname\"", "\"modules\"", "\"version\""]
+        condition: and
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"version\"\\s*:\\s*\"([^\"]+)\""

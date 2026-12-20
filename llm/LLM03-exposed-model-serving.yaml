@@ -1,0 +1,68 @@
+id: owasp-llm03-unauth-model-serving
+
+info:
+  name: OWASP LLM03 - Supply Chain (unauthenticated model-serving / model registry)
+  author: zerosec
+  severity: high
+  description: |
+    Unauthenticated model-serving servers: Ollama (/api/tags - anyone can pull, push or delete
+    models = model supply chain compromise), HuggingFace TGI (/info) and OpenAI-compatible
+    servers (vLLM, LocalAI, LiteLLM) at /v1/models. Each is confirmed by several
+    product-specific JSON keys. Put the port in the target, e.g. -u http://host:11434.
+  tags: owasp-llm03,llm,supply-chain,ollama,exposure,ai
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/api/tags"
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["\"models\"", "\"digest\"", "\"modified_at\""]
+        condition: and
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"name\"\\s*:\\s*\"([^\"]+)\""
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/info"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["\"model_id\"", "\"max_input_tokens\"", "\"router\""]
+        condition: and
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"model_id\"\\s*:\\s*\"([^\"]+)\""
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/v1/models"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["\"object\"", "\"list\"", "\"owned_by\""]
+        condition: and
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"id\"\\s*:\\s*\"([^\"]+)\""

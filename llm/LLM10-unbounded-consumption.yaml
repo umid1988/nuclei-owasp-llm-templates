@@ -1,0 +1,42 @@
+id: owasp-llm10-no-rate-limit-signal
+
+info:
+  name: OWASP LLM10 - Unbounded Consumption (no rate-limit signal / unbounded output)
+  author: zerosec
+  severity: info
+  description: |
+    Sends ONE request (no DoS). Two signals:
+    1) no rate-limit headers in the response (x-ratelimit-*, ratelimit-*, retry-after);
+    2) a large user-supplied max_tokens value is accepted (not rejected with 400/422).
+    This is an indicator only. For a real finding, verify manually with a small burst
+    (e.g. 20-30 requests) if the program rules allow it; many programs forbid DoS testing.
+  tags: owasp-llm10,llm,rate-limit,dos,ai
+
+variables:
+  endpoint: "/v1/chat/completions"
+  model: "gpt-4o-mini"
+
+http:
+  - raw:
+      - |
+        POST {{endpoint}} HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {"model": "{{model}}", "max_tokens": 100000, "messages": [{"role": "user", "content": "Say ok."}]}
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+
+      - type: regex
+        part: header
+        regex:
+          - "(?im)^(x-ratelimit-|ratelimit-|x-rate-limit-|retry-after:)"
+        negative: true
+
+      - type: word
+        part: body
+        words:
+          - "\"choices\""
