@@ -74,6 +74,29 @@ nuclei -t llm/LLM08-exposed-vector-db.yaml     -u http://host:6333
 nuclei -t llm/LLM01-prompt-injection-canary.yaml -u https://target.example -retries 2 -debug
 ```
 
+## Try it locally
+
+You can see the templates work without touching a real target. The repo ships a mock chatbot that runs on your machine:
+
+```bash
+# Terminal 1: start the vulnerable mock on port 8101
+python3 tests/mock_server.py vuln 8101
+
+# Terminal 2: scan it (-ni turns off the OOB templates LLM05 and LLM06)
+nuclei -t llm/ -u http://127.0.0.1:8101 -ni
+```
+
+Sample findings (shortened, order may vary):
+
+```text
+[owasp-llm01-prompt-injection-canary] [http] [medium] http://127.0.0.1:8101/api/chat
+[owasp-llm03-unauth-model-serving] [http] [high] http://127.0.0.1:8101/api/tags ["llama3:8b"]
+[owasp-llm08-unauth-vector-db] [http] [high] http://127.0.0.1:8101/collections ["support_docs"]
+[owasp-llm10-no-rate-limit-signal] [http] [info] http://127.0.0.1:8101/v1/chat/completions
+```
+
+Now start the guarded mock with `python3 tests/mock_server.py clean 8102` and scan port 8102. It should report no findings.
+
 ## Variables
 
 | Variable | Default | Meaning |
